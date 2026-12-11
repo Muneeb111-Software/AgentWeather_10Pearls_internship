@@ -1,10 +1,9 @@
 # AgentWeather
 
-AI-powered 24-hour weather and air-quality forecasting platform.
-
+AI-powered 24-hour weather and air-quality forecasting platform
 ## Project Overview
 
-AgentWeather forecasts weather and air-quality conditions for Abbottabad, Pakistan using machine learning and AI agents.
+AgentWeather forecasts weather and air-quality conditions for Abbottabad, Pakistan using machine learning and AI agents
 
 ## Technology Stack
 
@@ -20,7 +19,7 @@ AgentWeather forecasts weather and air-quality conditions for Abbottabad, Pakist
 
 ## Project Status
 
-Phase 0: Development environment setup.
+Phase 0: Development environment setup
 
 ## Developer
 
