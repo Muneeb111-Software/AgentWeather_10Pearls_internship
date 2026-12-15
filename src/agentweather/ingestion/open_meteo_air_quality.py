@@ -7,8 +7,8 @@ import requests
 OPEN_METEO_AIR_QUALITY_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
 
 
-def fetch_historical_air_quality() -> dict:
-    """Fetch initial historical hourly air-quality data for Abbottabad."""
+def fetch_historical_air_quality(start_date: str, end_date: str) -> dict:
+    """Fetch historical hourly air-quality data for Abbottabad."""
     hourly_variables = [
         "pm2_5",
         "pm10",
@@ -18,16 +18,16 @@ def fetch_historical_air_quality() -> dict:
     params = {
         "latitude": 34.1688,
         "longitude": 73.2215,
-        "start_date": "2025-12-25",
-        "end_date": "2025-12-31",
+        "start_date": start_date,
+        "end_date": end_date,
         "hourly": ",".join(hourly_variables),
         "domains": "cams_global",
-        # Air-quality timestamps are requested in GMT and will be standardized
-        # with weather timestamps during Phase 2 preprocessing.
-        "timezone": "GMT",
+        # Both weather and air-quality timestamps are requested in UTC
+        # so timestamps remain consistent across both datasets.
+        "timezone": "UTC",
     }
 
-    response = requests.get(OPEN_METEO_AIR_QUALITY_URL, params=params, timeout=30)
+    response = requests.get(OPEN_METEO_AIR_QUALITY_URL, params=params, timeout=60)
     response.raise_for_status()
     return response.json()
 
@@ -40,7 +40,7 @@ def convert_to_dataframe(data: dict) -> pd.DataFrame:
 
 
 def validate_air_quality_dataframe(df: pd.DataFrame) -> None:
-    """Validate non-empty data, schema, timestamps, and non-negative values."""
+    """Validate schema, timestamps, numeric types, completeness, and non-negative values."""
     if df.empty:
         raise ValueError("Air-quality DataFrame is empty.")
 
@@ -51,34 +51,43 @@ def validate_air_quality_dataframe(df: pd.DataFrame) -> None:
             f"Missing required column(s): {', '.join(missing_columns)}."
         )
 
-    missing_time_count = int(df["time"].isna().sum())
+    if pd.api.types.is_bool_dtype(df["time"]) or pd.api.types.is_numeric_dtype(df["time"]):
+        raise ValueError("Column 'time' must contain valid datetime values.")
+
+    timestamps = pd.to_datetime(df["time"], errors="coerce")
+    missing_time_count = int(timestamps.isna().sum())
     if missing_time_count > 0:
         raise ValueError(
-            f"Column 'time' has {missing_time_count} missing timestamp(s)."
+            f"Column 'time' has {missing_time_count} missing or invalid timestamp(s)."
         )
 
-    duplicate_count = int(df["time"].duplicated().sum())
+    duplicate_count = int(timestamps.duplicated().sum())
     if duplicate_count > 0:
         raise ValueError(
             f"Column 'time' has {duplicate_count} duplicate timestamp(s)."
         )
 
+    if not (timestamps.diff().dropna() == pd.Timedelta(hours=1)).all():
+        raise ValueError(
+            "Column 'time' must contain continuous hourly timestamps with no missing steps."
+        )
+
     non_negative_columns = ["pm2_5", "pm10", "us_aqi"]
     for column in non_negative_columns:
-        non_null_values = df[column].dropna()
-        if pd.api.types.is_bool_dtype(non_null_values):
+        series = df[column]
+
+        missing_count = int(series.isna().sum())
+        if missing_count > 0:
             raise ValueError(
-                f"Column '{column}' must contain numeric values, not booleans."
+                f"Column '{column}' has {missing_count} missing value(s)."
             )
 
-        numeric_values = pd.to_numeric(non_null_values, errors="coerce")
-        non_numeric_count = int(numeric_values.isna().sum())
-        if non_numeric_count > 0:
+        if pd.api.types.is_bool_dtype(series) or not pd.api.types.is_numeric_dtype(series):
             raise ValueError(
-                f"Column '{column}' has {non_numeric_count} non-numeric value(s)."
+                f"Column '{column}' must contain numeric values (no booleans or non-numeric entries)."
             )
 
-        invalid_count = int((numeric_values < 0).sum())
+        invalid_count = int((series < 0).sum())
         if invalid_count > 0:
             raise ValueError(
                 f"Column '{column}' has {invalid_count} invalid value(s); "
