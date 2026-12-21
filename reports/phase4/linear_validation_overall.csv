@@ -1,0 +1,13 @@
+target,model,model_type,target_transform,inverse_transform,post_processing,n_origins,n_horizons,mae,rmse,r2,wet_count,dry_count,wet_mae,dry_mae,brier_score,log_loss,roc_auc,pr_auc,circular_mae_deg,circular_rmse_deg,calm_count,non_calm_count,non_calm_circular_mae_deg,calm_circular_mae_deg
+us_aqi,ridge_raw,Ridge,none,none,clip >= 0.0,5088,24,12.599775348341515,17.559301527905212,0.667947941315312,,,,,,,,,,,,,,
+us_aqi,ridge_log1p,TransformedTargetRegressor(Ridge),log1p,expm1,clip >= 0.0,5088,24,13.344793004511256,19.045875259776125,0.6093448309197431,,,,,,,,,,,,,,
+temperature_2m,ridge_raw,Ridge,none,none,none,5088,24,1.639859140165321,2.0839273687758952,0.9055887193890741,,,,,,,,,,,,,,
+precipitation,ridge_raw,Ridge,none,none,clip >= 0.0,5088,24,0.2025234134087041,0.6318234199762619,0.06160817750446157,18840.0,103272.0,0.7504206981944286,0.102570039354139,,,,,,,,,,
+precipitation,ridge_log1p,TransformedTargetRegressor(Ridge),log1p,expm1,clip >= 0.0,5088,24,0.16952722378380122,0.6373277883348745,0.045186646983844,18840.0,103272.0,0.761984271593406,0.061444773741844476,,,,,,,,,,
+rain_flag,logistic_regression,LogisticRegression,none,none,"predict_proba[:, 1]",5088,24,,,,,,,,0.09571287614239062,0.313385961737744,0.8506561265499029,0.5334965707304591,,,,,,
+rain_flag,logistic_regression_balanced,LogisticRegression,none,none,"predict_proba[:, 1] (class_weight=balanced experiment)",5088,24,,,,,,,,0.15197293920848906,0.466259038995132,0.8523671863217273,0.5329079573421263,,,,,,
+relative_humidity_2m,ridge_raw,Ridge,none,none,"clip [0.0, 100.0]",5088,24,9.00496671103969,11.362163824719289,0.718673448047611,,,,,,,,,,,,,,
+uv_index,ridge_raw,Ridge,none,none,clip >= 0.0,5088,24,0.9502401121069688,1.3917514409889724,0.6032760556008098,,,,,,,,,,,,,,
+wind_speed_10m,ridge_raw,Ridge,none,none,clip >= 0.0,5088,24,2.1860484218686334,2.777602774314796,0.23283023601842978,,,,,,,,,,,,,,
+wind_speed_10m,ridge_log1p,TransformedTargetRegressor(Ridge),log1p,expm1,clip >= 0.0,5088,24,2.167497790141295,2.8351054231516937,0.2007371471948629,,,,,,,,,,,,,,
+wind_direction_10m,ridge_sincos,"Ridge(multioutput=[sin, cos])",deg_to_sin_cos,atan2_mod_360,"normalize [0, 360)",5088,24,,,,,,,,,,,,34.54592836095402,49.917832960533964,5406.0,116706.0,34.75885881611629,29.94913559362753

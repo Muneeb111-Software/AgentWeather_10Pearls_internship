@@ -1,0 +1,10 @@
+target,model,model_type,target_transform,inverse_transform,post_processing,n_origins,n_horizons,mae,rmse,r2,wet_count,dry_count,wet_mae,dry_mae,brier_score,log_loss,roc_auc,pr_auc,circular_mae_deg,circular_rmse_deg,calm_count,non_calm_count,non_calm_circular_mae_deg,calm_circular_mae_deg
+us_aqi,hist_gbr_raw,HistGradientBoostingRegressor,none,none,none,5088,24,8.380295443284872,12.581916480169888,0.8295153430928772,,,,,,,,,,,,,,
+temperature_2m,hist_gbr_raw,HistGradientBoostingRegressor,none,none,none,5088,24,1.3508106375193962,1.751618134469485,0.9332981933293467,,,,,,,,,,,,,,
+precipitation,hist_gbr_raw,HistGradientBoostingRegressor,none,none,clip >= 0.0,5088,24,0.21799839601641868,0.6552427970984768,-0.009246578320884602,18840.0,103272.0,0.7917951798837026,0.11332015401413707,,,,,,,,,,
+precipitation,hist_gbr_log1p,TransformedTargetRegressor(HistGradientBoostingRegressor),log1p,expm1,clip >= 0.0,5088,24,0.1801803674524489,0.6409515479577966,0.03429789954280249,18840.0,103272.0,0.7748677090301017,0.07169104299545202,,,,,,,,,,
+rain_flag,hist_gbc,HistGradientBoostingClassifier,none,none,"predict_proba[:, pos_class_idx]",5088,24,,,,,,,,0.09449351169445679,0.3055692826025838,0.860978078071077,0.5513997394778744,,,,,,
+relative_humidity_2m,hist_gbr_raw,HistGradientBoostingRegressor,none,none,"clip [0.0, 100.0]",5088,24,8.199778204008151,10.64486289018897,0.7530728899790964,,,,,,,,,,,,,,
+uv_index,hist_gbr_raw,HistGradientBoostingRegressor,none,none,clip >= 0.0,5088,24,0.30674971283255675,0.7601054002479443,0.881665143071528,,,,,,,,,,,,,,
+wind_speed_10m,hist_gbr_raw,HistGradientBoostingRegressor,none,none,clip >= 0.0,5088,24,1.9748840357064334,2.537898634677487,0.3595285907282395,,,,,,,,,,,,,,
+wind_direction_10m,hist_gbr_sincos,"2x HistGradientBoostingRegressor (sin, cos)",deg_to_sin_cos,atan2_mod_360,"normalize [0, 360)",5088,24,,,,,,,,,,,,30.685991590976244,46.350124107949675,5406.0,116706.0,30.84901895182032,27.166518565695483
