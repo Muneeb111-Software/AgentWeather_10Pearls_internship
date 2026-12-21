@@ -1,0 +1,261 @@
+{
+  "manifest_schema_version": "1.0",
+  "bundle_version": "1.0.0",
+  "archive_name": "phase4-artifacts-v1.0.0.tar.gz",
+  "archive_rel_path": "dist/phase4-artifacts-v1.0.0.tar.gz",
+  "archive_size_bytes": 2740139,
+  "archive_sha256": "f61ca68ee67813fe441b9b345f2ca30477dc82bb24536a474384cb94b545c578",
+  "total_artifacts": 22,
+  "total_uncompressed_bytes": 6919845,
+  "github_release_attachment": {
+    "recommended_tag": "phase4-artifacts-v1.0.0",
+    "asset_filename": "phase4-artifacts-v1.0.0.tar.gz",
+    "extract_target": "repository_root",
+    "expected_restored_prefix": "models/phase4/",
+    "verification_step": "Verify archive_sha256 and each entry sha256 via verify_artifact_archive / LocalFilesystemRegistryBackend.verify_artifacts"
+  },
+  "artifacts": [
+    {
+      "artifact_path": "models/phase4/linear/precipitation/ridge_log1p.joblib",
+      "size_bytes": 9004,
+      "sha256": "d9ff96d5b18d876b592fded47c251717c1ff89456b5a9c47e70f54511a464ae7",
+      "model_name": "precipitation__linear__ridge_log1p",
+      "version": "1.0.0",
+      "target": "precipitation",
+      "model_family": "linear",
+      "component": "primary",
+      "selection_role": "co_candidate"
+    },
+    {
+      "artifact_path": "models/phase4/linear/precipitation/ridge_raw.joblib",
+      "size_bytes": 6266,
+      "sha256": "debdbfc5139e7d1fa1db84e41c832a98583bac5916b353a1861e938c89dbf000",
+      "model_name": "precipitation__linear__ridge_raw",
+      "version": "1.0.0",
+      "target": "precipitation",
+      "model_family": "linear",
+      "component": "primary",
+      "selection_role": "co_candidate"
+    },
+    {
+      "artifact_path": "models/phase4/linear/rain_flag/logistic_regression.joblib",
+      "size_bytes": 6570,
+      "sha256": "144948b49064c41441b7602d64d8c528cada726caa5453ac2760a0e409157fb2",
+      "model_name": "rain_flag__linear__logistic_regression",
+      "version": "1.0.0",
+      "target": "rain_flag",
+      "model_family": "linear",
+      "component": "primary",
+      "selection_role": "reference"
+    },
+    {
+      "artifact_path": "models/phase4/linear/rain_flag/logistic_regression_balanced.joblib",
+      "size_bytes": 6586,
+      "sha256": "f387b7bdbc4e98660f1470829beeeb227679ed1441b5cf6d0b5a4fcfbb104e3a",
+      "model_name": "rain_flag__linear__logistic_regression_balanced",
+      "version": "1.0.0",
+      "target": "rain_flag",
+      "model_family": "linear",
+      "component": "primary",
+      "selection_role": "reference"
+    },
+    {
+      "artifact_path": "models/phase4/linear/relative_humidity_2m/ridge_raw.joblib",
+      "size_bytes": 6266,
+      "sha256": "fae023ffc0ecb0ed372a453a40035622498dc8a83adc2968297bad9e30264994",
+      "model_name": "relative_humidity_2m__linear__ridge_raw",
+      "version": "1.0.0",
+      "target": "relative_humidity_2m",
+      "model_family": "linear",
+      "component": "primary",
+      "selection_role": "reference"
+    },
+    {
+      "artifact_path": "models/phase4/linear/temperature_2m/ridge_raw.joblib",
+      "size_bytes": 6266,
+      "sha256": "96760427e3b824d8143bbacb07cdc9cf0649695d638aa240d81d6c45541fbe87",
+      "model_name": "temperature_2m__linear__ridge_raw",
+      "version": "1.0.0",
+      "target": "temperature_2m",
+      "model_family": "linear",
+      "component": "primary",
+      "selection_role": "reference"
+    },
+    {
+      "artifact_path": "models/phase4/linear/us_aqi/ridge_log1p.joblib",
+      "size_bytes": 9004,
+      "sha256": "b97b7bdc2fea65dfe32232271590c2cca1f81902c5d67757a18f900878b3c1ab",
+      "model_name": "us_aqi__linear__ridge_log1p",
+      "version": "1.0.0",
+      "target": "us_aqi",
+      "model_family": "linear",
+      "component": "primary",
+      "selection_role": "reference"
+    },
+    {
+      "artifact_path": "models/phase4/linear/us_aqi/ridge_raw.joblib",
+      "size_bytes": 6266,
+      "sha256": "9bc9a582fa5cb2c3e89e1ce9e825f7d19839b2f84dc2ae278e48cfb5d1080661",
+      "model_name": "us_aqi__linear__ridge_raw",
+      "version": "1.0.0",
+      "target": "us_aqi",
+      "model_family": "linear",
+      "component": "primary",
+      "selection_role": "reference"
+    },
+    {
+      "artifact_path": "models/phase4/linear/uv_index/ridge_raw.joblib",
+      "size_bytes": 6266,
+      "sha256": "5d3d4f0ffd24541cf60b744ae578a65a8916460218e334497d992ce02c214db0",
+      "model_name": "uv_index__linear__ridge_raw",
+      "version": "1.0.0",
+      "target": "uv_index",
+      "model_family": "linear",
+      "component": "primary",
+      "selection_role": "reference"
+    },
+    {
+      "artifact_path": "models/phase4/linear/wind_direction_10m/ridge_sincos.joblib",
+      "size_bytes": 7066,
+      "sha256": "231de93203351ea1142c88380c5dd85c0c44e7c80c45ec3166f721a4f17d731f",
+      "model_name": "wind_direction_10m__linear__ridge_sincos",
+      "version": "1.0.0",
+      "target": "wind_direction_10m",
+      "model_family": "linear",
+      "component": "primary",
+      "selection_role": "reference"
+    },
+    {
+      "artifact_path": "models/phase4/linear/wind_speed_10m/ridge_log1p.joblib",
+      "size_bytes": 9004,
+      "sha256": "ee8956971ce3198070e399a8933ff38a3c4be47c7630000e2cdc3c3fe99497a9",
+      "model_name": "wind_speed_10m__linear__ridge_log1p",
+      "version": "1.0.0",
+      "target": "wind_speed_10m",
+      "model_family": "linear",
+      "component": "primary",
+      "selection_role": "reference"
+    },
+    {
+      "artifact_path": "models/phase4/linear/wind_speed_10m/ridge_raw.joblib",
+      "size_bytes": 6266,
+      "sha256": "d58ae1de363557a6a4b66e784e03a70d7a792b937f9167eb0629a96ebea7dc14",
+      "model_name": "wind_speed_10m__linear__ridge_raw",
+      "version": "1.0.0",
+      "target": "wind_speed_10m",
+      "model_family": "linear",
+      "component": "primary",
+      "selection_role": "reference"
+    },
+    {
+      "artifact_path": "models/phase4/tree/precipitation/hist_gbr_log1p.joblib",
+      "size_bytes": 685959,
+      "sha256": "fbec38c18763d15873d5cb664f29469d86502d47931719aca7dda2338fe951ff",
+      "model_name": "precipitation__tree__hist_gbr_log1p",
+      "version": "1.0.0",
+      "target": "precipitation",
+      "model_family": "tree",
+      "component": "primary",
+      "selection_role": "reference"
+    },
+    {
+      "artifact_path": "models/phase4/tree/precipitation/hist_gbr_raw.joblib",
+      "size_bytes": 683206,
+      "sha256": "81485477eb960fdec08d08caed15ae6d34ecc5026c6232adbde98664e9e5583c",
+      "model_name": "precipitation__tree__hist_gbr_raw",
+      "version": "1.0.0",
+      "target": "precipitation",
+      "model_family": "tree",
+      "component": "primary",
+      "selection_role": "reference"
+    },
+    {
+      "artifact_path": "models/phase4/tree/rain_flag/hist_gbc.joblib",
+      "size_bytes": 683408,
+      "sha256": "ea86ee01e0f78279b3075ef8cc71392710531d9dec3339a1cbdf0e549a67e6c5",
+      "model_name": "rain_flag__tree__hist_gbc",
+      "version": "1.0.0",
+      "target": "rain_flag",
+      "model_family": "tree",
+      "component": "primary",
+      "selection_role": "primary"
+    },
+    {
+      "artifact_path": "models/phase4/tree/relative_humidity_2m/hist_gbr_raw.joblib",
+      "size_bytes": 683206,
+      "sha256": "1144c3c9bc7a2bf0da8c009683a716901454fdf9ccbd8fdee8cc369c125fc6e9",
+      "model_name": "relative_humidity_2m__tree__hist_gbr_raw",
+      "version": "1.0.0",
+      "target": "relative_humidity_2m",
+      "model_family": "tree",
+      "component": "primary",
+      "selection_role": "primary"
+    },
+    {
+      "artifact_path": "models/phase4/tree/temperature_2m/hist_gbr_raw.joblib",
+      "size_bytes": 683206,
+      "sha256": "7d1d10816e538e750cd79c872cf806f844d823a22139339dceed8d8ba4ffb711",
+      "model_name": "temperature_2m__tree__hist_gbr_raw",
+      "version": "1.0.0",
+      "target": "temperature_2m",
+      "model_family": "tree",
+      "component": "primary",
+      "selection_role": "primary"
+    },
+    {
+      "artifact_path": "models/phase4/tree/us_aqi/hist_gbr_raw.joblib",
+      "size_bytes": 683206,
+      "sha256": "68bcc3571ebc93429ddf45502d5bd6fc10ac3d43cda4d6f87c8c7ae4371d164b",
+      "model_name": "us_aqi__tree__hist_gbr_raw",
+      "version": "1.0.0",
+      "target": "us_aqi",
+      "model_family": "tree",
+      "component": "primary",
+      "selection_role": "primary"
+    },
+    {
+      "artifact_path": "models/phase4/tree/uv_index/hist_gbr_raw.joblib",
+      "size_bytes": 683206,
+      "sha256": "2417b1b030a3a320e9036fc04ac3f18ba8df1cf3daf8ba11322388bff67e8dff",
+      "model_name": "uv_index__tree__hist_gbr_raw",
+      "version": "1.0.0",
+      "target": "uv_index",
+      "model_family": "tree",
+      "component": "primary",
+      "selection_role": "primary"
+    },
+    {
+      "artifact_path": "models/phase4/tree/wind_direction_10m/hist_gbr_cos.joblib",
+      "size_bytes": 683206,
+      "sha256": "42ccd13933b7b19aeddeceda449d1f1070d65b09f2dcb63462e01fa2d5aa8d26",
+      "model_name": "wind_direction_10m__tree__hist_gbr_sincos",
+      "version": "1.0.0",
+      "target": "wind_direction_10m",
+      "model_family": "tree",
+      "component": "cos",
+      "selection_role": "primary"
+    },
+    {
+      "artifact_path": "models/phase4/tree/wind_direction_10m/hist_gbr_sin.joblib",
+      "size_bytes": 683206,
+      "sha256": "70dbd5ecd804966f1292642ae327554d3f80b642d594a9e831cfade8823c00b5",
+      "model_name": "wind_direction_10m__tree__hist_gbr_sincos",
+      "version": "1.0.0",
+      "target": "wind_direction_10m",
+      "model_family": "tree",
+      "component": "sin",
+      "selection_role": "primary"
+    },
+    {
+      "artifact_path": "models/phase4/tree/wind_speed_10m/hist_gbr_raw.joblib",
+      "size_bytes": 683206,
+      "sha256": "046288035b95bb4a7ff8713c476fa8b4a7c5f26898182f177203a4f2d1c90821",
+      "model_name": "wind_speed_10m__tree__hist_gbr_raw",
+      "version": "1.0.0",
+      "target": "wind_speed_10m",
+      "model_family": "tree",
+      "component": "primary",
+      "selection_role": "primary"
+    }
+  ]
+}

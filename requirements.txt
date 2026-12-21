@@ -1,0 +1,26 @@
+# AgentWeather pinned runtime and test dependency manifest.
+#
+# Purpose:
+#   Provide deterministic, reproducible installation of the direct runtime
+#   dependencies required across Phase 1 (ingestion), Phase 2 (preprocessing),
+#   Phase 3 (feature engineering), Phase 4 (forecasting models), and
+#   Phase 5 (local model registry, importer, and RuntimeModelResolver).
+#   The test suite uses Python's standard-library unittest plus these same
+#   packages (no extra third-party test-only packages are required).
+#
+# Verified Python version:
+#   Python 3.12.10 (compatible with >=3.12,<3.13)
+#
+# Compatibility notes:
+#   - Hopsworks is intentionally excluded because hopsworks 5.3.1 requires
+#     pandas<2.4.0 and numpy<2.5.0, which conflicts with the verified Phase 4
+#     artifact runtime (pandas==3.1.2, numpy==2.5.5, scikit-learn==1.10.0).
+#   - Phase 2 interactive EDA packages (e.g., statsmodels) are excluded because
+#     no production or test module imports them.
+
+requests==2.34.2
+numpy==2.5.5
+pandas==3.1.2
+scipy==1.18.1
+scikit-learn==1.10.0
+joblib==1.6.0
