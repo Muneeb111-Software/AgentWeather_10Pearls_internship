@@ -1,0 +1,204 @@
+{
+  "schema_version": "1.0",
+  "updated_at_utc": "2026-12-21T17:03:33.532508+00:00",
+  "entries": [
+    {
+      "model_name": "precipitation__linear__ridge_log1p",
+      "version": "1.0.0",
+      "target": "precipitation",
+      "model_family": "linear",
+      "status": "candidate",
+      "selection_role": "co_candidate",
+      "entry_path": "entries/precipitation__linear__ridge_log1p/v1.0.0.json"
+    },
+    {
+      "model_name": "precipitation__linear__ridge_raw",
+      "version": "1.0.0",
+      "target": "precipitation",
+      "model_family": "linear",
+      "status": "candidate",
+      "selection_role": "co_candidate",
+      "entry_path": "entries/precipitation__linear__ridge_raw/v1.0.0.json"
+    },
+    {
+      "model_name": "precipitation__tree__hist_gbr_log1p",
+      "version": "1.0.0",
+      "target": "precipitation",
+      "model_family": "tree",
+      "status": "candidate",
+      "selection_role": "reference",
+      "entry_path": "entries/precipitation__tree__hist_gbr_log1p/v1.0.0.json"
+    },
+    {
+      "model_name": "precipitation__tree__hist_gbr_raw",
+      "version": "1.0.0",
+      "target": "precipitation",
+      "model_family": "tree",
+      "status": "candidate",
+      "selection_role": "reference",
+      "entry_path": "entries/precipitation__tree__hist_gbr_raw/v1.0.0.json"
+    },
+    {
+      "model_name": "rain_flag__linear__logistic_regression",
+      "version": "1.0.0",
+      "target": "rain_flag",
+      "model_family": "linear",
+      "status": "candidate",
+      "selection_role": "reference",
+      "entry_path": "entries/rain_flag__linear__logistic_regression/v1.0.0.json"
+    },
+    {
+      "model_name": "rain_flag__linear__logistic_regression_balanced",
+      "version": "1.0.0",
+      "target": "rain_flag",
+      "model_family": "linear",
+      "status": "candidate",
+      "selection_role": "reference",
+      "entry_path": "entries/rain_flag__linear__logistic_regression_balanced/v1.0.0.json"
+    },
+    {
+      "model_name": "rain_flag__tree__hist_gbc",
+      "version": "1.0.0",
+      "target": "rain_flag",
+      "model_family": "tree",
+      "status": "candidate",
+      "selection_role": "primary",
+      "entry_path": "entries/rain_flag__tree__hist_gbc/v1.0.0.json"
+    },
+    {
+      "model_name": "relative_humidity_2m__linear__ridge_raw",
+      "version": "1.0.0",
+      "target": "relative_humidity_2m",
+      "model_family": "linear",
+      "status": "candidate",
+      "selection_role": "reference",
+      "entry_path": "entries/relative_humidity_2m__linear__ridge_raw/v1.0.0.json"
+    },
+    {
+      "model_name": "relative_humidity_2m__tree__hist_gbr_raw",
+      "version": "1.0.0",
+      "target": "relative_humidity_2m",
+      "model_family": "tree",
+      "status": "candidate",
+      "selection_role": "primary",
+      "entry_path": "entries/relative_humidity_2m__tree__hist_gbr_raw/v1.0.0.json"
+    },
+    {
+      "model_name": "temperature_2m__linear__ridge_raw",
+      "version": "1.0.0",
+      "target": "temperature_2m",
+      "model_family": "linear",
+      "status": "candidate",
+      "selection_role": "reference",
+      "entry_path": "entries/temperature_2m__linear__ridge_raw/v1.0.0.json"
+    },
+    {
+      "model_name": "temperature_2m__tree__hist_gbr_raw",
+      "version": "1.0.0",
+      "target": "temperature_2m",
+      "model_family": "tree",
+      "status": "candidate",
+      "selection_role": "primary",
+      "entry_path": "entries/temperature_2m__tree__hist_gbr_raw/v1.0.0.json"
+    },
+    {
+      "model_name": "us_aqi__linear__ridge_log1p",
+      "version": "1.0.0",
+      "target": "us_aqi",
+      "model_family": "linear",
+      "status": "candidate",
+      "selection_role": "reference",
+      "entry_path": "entries/us_aqi__linear__ridge_log1p/v1.0.0.json"
+    },
+    {
+      "model_name": "us_aqi__linear__ridge_raw",
+      "version": "1.0.0",
+      "target": "us_aqi",
+      "model_family": "linear",
+      "status": "candidate",
+      "selection_role": "reference",
+      "entry_path": "entries/us_aqi__linear__ridge_raw/v1.0.0.json"
+    },
+    {
+      "model_name": "us_aqi__tree__hist_gbr_raw",
+      "version": "1.0.0",
+      "target": "us_aqi",
+      "model_family": "tree",
+      "status": "candidate",
+      "selection_role": "primary",
+      "entry_path": "entries/us_aqi__tree__hist_gbr_raw/v1.0.0.json"
+    },
+    {
+      "model_name": "uv_index__baseline__seasonal_naive_24h",
+      "version": "1.0.0",
+      "target": "uv_index",
+      "model_family": "baseline",
+      "status": "candidate",
+      "selection_role": "benchmark_mae_contender",
+      "entry_path": "entries/uv_index__baseline__seasonal_naive_24h/v1.0.0.json"
+    },
+    {
+      "model_name": "uv_index__linear__ridge_raw",
+      "version": "1.0.0",
+      "target": "uv_index",
+      "model_family": "linear",
+      "status": "candidate",
+      "selection_role": "reference",
+      "entry_path": "entries/uv_index__linear__ridge_raw/v1.0.0.json"
+    },
+    {
+      "model_name": "uv_index__tree__hist_gbr_raw",
+      "version": "1.0.0",
+      "target": "uv_index",
+      "model_family": "tree",
+      "status": "candidate",
+      "selection_role": "primary",
+      "entry_path": "entries/uv_index__tree__hist_gbr_raw/v1.0.0.json"
+    },
+    {
+      "model_name": "wind_direction_10m__linear__ridge_sincos",
+      "version": "1.0.0",
+      "target": "wind_direction_10m",
+      "model_family": "linear",
+      "status": "candidate",
+      "selection_role": "reference",
+      "entry_path": "entries/wind_direction_10m__linear__ridge_sincos/v1.0.0.json"
+    },
+    {
+      "model_name": "wind_direction_10m__tree__hist_gbr_sincos",
+      "version": "1.0.0",
+      "target": "wind_direction_10m",
+      "model_family": "tree",
+      "status": "candidate",
+      "selection_role": "primary",
+      "entry_path": "entries/wind_direction_10m__tree__hist_gbr_sincos/v1.0.0.json"
+    },
+    {
+      "model_name": "wind_speed_10m__linear__ridge_log1p",
+      "version": "1.0.0",
+      "target": "wind_speed_10m",
+      "model_family": "linear",
+      "status": "candidate",
+      "selection_role": "reference",
+      "entry_path": "entries/wind_speed_10m__linear__ridge_log1p/v1.0.0.json"
+    },
+    {
+      "model_name": "wind_speed_10m__linear__ridge_raw",
+      "version": "1.0.0",
+      "target": "wind_speed_10m",
+      "model_family": "linear",
+      "status": "candidate",
+      "selection_role": "reference",
+      "entry_path": "entries/wind_speed_10m__linear__ridge_raw/v1.0.0.json"
+    },
+    {
+      "model_name": "wind_speed_10m__tree__hist_gbr_raw",
+      "version": "1.0.0",
+      "target": "wind_speed_10m",
+      "model_family": "tree",
+      "status": "candidate",
+      "selection_role": "primary",
+      "entry_path": "entries/wind_speed_10m__tree__hist_gbr_raw/v1.0.0.json"
+    }
+  ]
+}

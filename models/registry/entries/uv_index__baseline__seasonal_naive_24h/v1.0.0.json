@@ -1,0 +1,75 @@
+{
+  "model_name": "uv_index__baseline__seasonal_naive_24h",
+  "version": "1.0.0",
+  "target": "uv_index",
+  "model_family": "baseline",
+  "estimator_type": "SeasonalNaive24h",
+  "artifacts": [],
+  "metadata_paths": [],
+  "training_config": {
+    "algorithm": "y_hat(t0 + h) = y(t0 + h - 24h) for h in 1..24",
+    "implementation": "agentweather.models.baselines.predict_seasonal_naive",
+    "source_time_constraint": "source_time <= origin_time (leakage-free)",
+    "target_transform": "none",
+    "inverse_transform": "none",
+    "post_processing": "none",
+    "uses_94_ml_feature_schema": false
+  },
+  "feature_schema": null,
+  "validation_metrics": {
+    "split": "validation",
+    "metrics": {
+      "mae": 0.2865144293763103,
+      "rmse": 0.8245654483164996,
+      "r2": 0.8607435501432543
+    },
+    "n_origins": 5088,
+    "n_horizons": 24,
+    "origin_range_utc": [
+      "2024-06-02T00:00:00+00:00",
+      "2024-12-30T23:00:00+00:00"
+    ],
+    "evaluated_at_utc": null,
+    "read_only": false,
+    "report_path": "reports/phase4/model_family_comparison.csv"
+  },
+  "test_metrics": {
+    "split": "test",
+    "metrics": {
+      "mae": 0.31465106074481075,
+      "rmse": 0.8458734669695083,
+      "r2": 0.8395726347395397
+    },
+    "n_origins": 8736,
+    "n_horizons": 24,
+    "origin_range_utc": [
+      "2025-01-01T00:00:00+00:00",
+      "2025-12-30T23:00:00+00:00"
+    ],
+    "evaluated_at_utc": null,
+    "read_only": true,
+    "report_path": "reports/phase4/test_evaluation_overall.csv"
+  },
+  "package_versions": {
+    "python": "3.12.10",
+    "scikit_learn": "1.10.0",
+    "numpy": "2.5.5",
+    "pandas": "3.1.2",
+    "joblib": "1.6.0"
+  },
+  "created_at_utc": "2026-12-21T17:03:31.477437+00:00",
+  "artifact_checksums": {},
+  "status": "candidate",
+  "selection_role": "benchmark_mae_contender",
+  "lineage": {
+    "parent_version": null,
+    "source_commit": "31f80563ccd9540448d647571bedbdf7c96df19b",
+    "source_phase": "phase4_step1_baseline",
+    "selection_report_path": "reports/phase4/candidate_selection_report.md",
+    "test_report_path": "reports/phase4/final_test_evaluation_report.md",
+    "status_history": [],
+    "notes": "Algorithmic baseline benchmark without serialized .joblib artifacts or 94-feature ML schema."
+  },
+  "source_model_name": "seasonal_naive_24h",
+  "description": "Algorithmic 24-hour seasonal-naive benchmark for uv_index (no serialized artifacts)."
+}
