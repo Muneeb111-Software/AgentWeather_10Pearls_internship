@@ -3,7 +3,13 @@
 import math
 import sys
 import unittest
+import json
+import os
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+import groq
 
 SRC_DIR = Path(__file__).resolve().parents[1] / "src"
 if str(SRC_DIR) not in sys.path:
@@ -12,10 +18,16 @@ if str(SRC_DIR) not in sys.path:
 from agentweather.agent.nodes import (  # noqa: E402
     air_quality_forecast_node,
     deterministic_explanation_node,
+    explanation_node,
     final_response_node,
     initialize_context_node,
     validation_node,
     weather_forecast_node,
+)
+from agentweather.agent.groq_client import (  # noqa: E402
+    DEFAULT_GROQ_MODEL,
+    GroqExplanationClient,
+    GroqExplanationError,
 )
 from agentweather.agent.state import (  # noqa: E402
     CAMS_PROVENANCE_CAVEAT,
@@ -284,6 +296,244 @@ class TestAgentNodes(unittest.TestCase):
         self.assertEqual(resp["forecasts"]["us_aqi"], original_aqi)
         self.assertEqual(resp["explanation"]["source"], "deterministic_fallback")
         self.assertIn(CAMS_PROVENANCE_CAVEAT, resp["provenance_caveats"])
+
+    def test_05_groq_explanation_success_prompt_and_numeric_preservation(self) -> None:
+        state = self._populated_valid_state()
+        state.update(validation_node(state))
+        original = json.loads(json.dumps(state["weather_forecasts"]))
+        original.update(json.loads(json.dumps(state["air_quality_forecasts"])))
+
+        seen_prompts = []
+
+        class MockProvider:
+            def generate(self, prompt: str) -> str:
+                seen_prompts.append(prompt)
+                return "Mocked Groq weather and air-quality explanation."
+
+        out = explanation_node(state, provider=MockProvider())
+        self.assertEqual(out["explanation_source"], "groq")
+        self.assertEqual(out["explanation_text"], "Mocked Groq weather and air-quality explanation.")
+
+        prompt = seen_prompts[0]
+        payload = json.loads(prompt.split("\n", 1)[1])
+        self.assertEqual(payload["location"]["name"], "Abbottabad, Pakistan")
+        self.assertEqual(payload["forecast_origin_utc"], "2025-12-30T23:00:00Z")
+        self.assertEqual(len(payload["horizon_timestamps_utc"]), 24)
+        self.assertEqual(len(payload["forecasts"]), 8)
+        for target, target_payload in payload["forecasts"].items():
+            self.assertEqual(len(target_payload["hourly_values"]), 24)
+        self.assertIn(CAMS_PROVENANCE_CAVEAT, payload["provenance_caveat"])
+        self.assertEqual(payload["horizon_timestamps_utc"], state["target_timestamps_utc"])
+
+        for target, values in state["weather_forecasts"].items():
+            self.assertEqual(values, original[target])
+        for target, values in state["air_quality_forecasts"].items():
+            self.assertEqual(values, original[target])
+
+    def test_06_groq_fallback_modes_and_stale_explanation_reset(self) -> None:
+        state = self._populated_valid_state()
+        state.update(validation_node(state))
+
+        class MissingKeyProvider:
+            def generate(self, prompt: str) -> str:
+                raise GroqExplanationError("missing_api_key")
+
+        missing = explanation_node(state, provider=MissingKeyProvider())
+        self.assertEqual(missing["explanation_source"], "deterministic_fallback")
+        self.assertIn("24-hour forecast summary", missing["explanation_text"])
+        self.assertIn("missing_api_key", missing["trace_events"][0]["detail"])
+
+        class EmptyProvider:
+            def generate(self, prompt: str) -> str:
+                return "   "
+
+        empty = explanation_node(state, provider=EmptyProvider())
+        self.assertEqual(empty["explanation_source"], "deterministic_fallback")
+        self.assertIn("empty_response", empty["trace_events"][0]["detail"])
+
+        class UnexpectedProvider:
+            def generate(self, prompt: str) -> str:
+                raise RuntimeError("secret-like raw exception")
+
+        unexpected = explanation_node(state, provider=UnexpectedProvider())
+        self.assertEqual(unexpected["explanation_source"], "deterministic_fallback")
+        serialized = json.dumps(unexpected)
+        self.assertNotIn("secret-like raw exception", serialized)
+
+        invalid = dict(state)
+        invalid["validation_passed"] = False
+        invalid["explanation_text"] = "stale text"
+        invalid["explanation_source"] = "groq"
+        called = False
+
+        class MustNotRun:
+            def generate(self, prompt: str) -> str:
+                nonlocal called
+                called = True
+                return "should not run"
+
+        skipped = explanation_node(invalid, provider=MustNotRun())
+        self.assertFalse(called)
+        self.assertEqual(skipped["explanation_source"], "skipped")
+        self.assertEqual(skipped["explanation_text"], "")
+
+
+class TestGroqExplanationClient(unittest.TestCase):
+    """Offline tests for the lazy Groq SDK wrapper."""
+
+    def test_missing_key_does_not_construct_client(self) -> None:
+        with mock.patch.dict(os.environ, {}, clear=True):
+            factory_called = False
+
+            def factory(**kwargs):
+                nonlocal factory_called
+                factory_called = True
+                return object()
+
+            client = GroqExplanationClient(sdk_factory=factory)
+            with self.assertRaises(GroqExplanationError) as raised:
+                client.generate("prompt")
+
+        self.assertFalse(factory_called)
+        self.assertEqual(raised.exception.category, "missing_api_key")
+
+    def test_empty_key_does_not_construct_client(self) -> None:
+        factory = mock.Mock()
+        client = GroqExplanationClient(api_key="   ", sdk_factory=factory)
+        with self.assertRaises(GroqExplanationError) as raised:
+            client.generate("prompt")
+        factory.assert_not_called()
+        self.assertEqual(raised.exception.category, "missing_api_key")
+
+    def test_successful_mock_response(self) -> None:
+        sdk = SimpleNamespace(
+            chat=SimpleNamespace(
+                completions=SimpleNamespace(
+                    create=mock.Mock(
+                        return_value=SimpleNamespace(
+                            choices=[
+                                SimpleNamespace(
+                                    message=SimpleNamespace(content="A concise explanation.")
+                                )
+                            ]
+                        )
+                    )
+                )
+            )
+        )
+        client = GroqExplanationClient(api_key="test-key", sdk_factory=lambda **kwargs: sdk)
+        self.assertEqual(client.generate("controlled prompt"), "A concise explanation.")
+        call = sdk.chat.completions.create.call_args
+        self.assertEqual(call.kwargs["temperature"], 0.2)
+        self.assertEqual(call.kwargs["timeout"], 20.0)
+        self.assertEqual(call.kwargs["model"], "openai/gpt-oss-120b")
+        self.assertEqual(DEFAULT_GROQ_MODEL, "openai/gpt-oss-120b")
+        self.assertFalse(call.kwargs.get("stream", False))
+
+    def test_model_override_is_preserved(self) -> None:
+        sdk = SimpleNamespace(
+            chat=SimpleNamespace(
+                completions=SimpleNamespace(
+                    create=mock.Mock(
+                        return_value=SimpleNamespace(
+                            choices=[
+                                SimpleNamespace(
+                                    message=SimpleNamespace(content="Override response.")
+                                )
+                            ]
+                        )
+                    )
+                )
+            )
+        )
+        client = GroqExplanationClient(
+            api_key="test-key",
+            model="custom/model",
+            sdk_factory=lambda **kwargs: sdk,
+        )
+        self.assertEqual(client.generate("controlled prompt"), "Override response.")
+        call = sdk.chat.completions.create.call_args
+        self.assertEqual(call.kwargs["model"], "custom/model")
+
+    def test_client_initialization_failure(self) -> None:
+        def failing_factory(**kwargs):
+            raise RuntimeError("sdk initialization secret")
+
+        client = GroqExplanationClient(api_key="test-key", sdk_factory=failing_factory)
+        with self.assertRaises(GroqExplanationError) as raised:
+            client.generate("prompt")
+        self.assertEqual(raised.exception.category, "client_initialization_failure")
+
+    def test_sdk_failure_categories(self) -> None:
+        class FakeTimeout(Exception):
+            pass
+
+        class FakeConnection(Exception):
+            pass
+
+        class FakeAPIError(Exception):
+            pass
+
+        for exc_type, patch_name, category in (
+            (FakeTimeout, "APITimeoutError", "timeout"),
+            (FakeConnection, "APIConnectionError", "connection_failure"),
+            (FakeAPIError, "APIError", "api_failure"),
+        ):
+            sdk = SimpleNamespace(
+                chat=SimpleNamespace(
+                    completions=SimpleNamespace(
+                        create=mock.Mock(side_effect=exc_type("raw sdk secret"))
+                    )
+                )
+            )
+            client = GroqExplanationClient(
+                api_key="test-key",
+                sdk_factory=lambda **kwargs: sdk,
+            )
+            with mock.patch.object(groq, patch_name, exc_type):
+                with self.assertRaises(GroqExplanationError) as raised:
+                    client.generate("prompt")
+            self.assertEqual(raised.exception.category, category)
+            self.assertNotIn("raw sdk secret", str(raised.exception))
+
+    def test_unexpected_and_empty_responses(self) -> None:
+        unexpected_sdk = SimpleNamespace(
+            chat=SimpleNamespace(
+                completions=SimpleNamespace(
+                    create=mock.Mock(side_effect=RuntimeError("raw unexpected secret"))
+                )
+            )
+        )
+        unexpected = GroqExplanationClient(
+            api_key="test-key",
+            sdk_factory=lambda **kwargs: unexpected_sdk,
+        )
+        with self.assertRaises(GroqExplanationError) as raised:
+            unexpected.generate("prompt")
+        self.assertEqual(raised.exception.category, "unexpected_provider_error")
+
+        empty_sdk = SimpleNamespace(
+            chat=SimpleNamespace(
+                completions=SimpleNamespace(
+                    create=mock.Mock(
+                        return_value=SimpleNamespace(
+                            choices=[
+                                SimpleNamespace(
+                                    message=SimpleNamespace(content="   ")
+                                )
+                            ]
+                        )
+                    )
+                )
+            )
+        )
+        empty = GroqExplanationClient(
+            api_key="test-key",
+            sdk_factory=lambda **kwargs: empty_sdk,
+        )
+        with self.assertRaises(GroqExplanationError) as raised:
+            empty.generate("prompt")
+        self.assertEqual(raised.exception.category, "empty_response")
 
 
 if __name__ == "__main__":

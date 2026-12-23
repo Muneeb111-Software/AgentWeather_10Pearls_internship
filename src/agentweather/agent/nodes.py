@@ -9,6 +9,7 @@ runs completely offline with mock providers, while future steps can inject
 from datetime import datetime, timedelta, timezone
 import math
 import re
+import json
 from typing import Any, Callable, Mapping, Protocol
 
 from agentweather.agent.state import (
@@ -20,6 +21,7 @@ from agentweather.agent.state import (
     AgentWeatherState,
 )
 from agentweather.registry.resolver import RuntimeModelResolver
+from agentweather.agent.groq_client import ExplanationProvider, GroqExplanationError
 
 
 class ForecastProvider(Protocol):
@@ -496,6 +498,104 @@ def deterministic_explanation_node(state: AgentWeatherState) -> dict[str, Any]:
         "explanation_text": text,
         "trace_events": [
             _make_trace("deterministic_explanation", "ok", "Generated factual fallback summary.")
+        ],
+    }
+
+
+def _build_forecast_explanation_prompt(state: AgentWeatherState) -> str:
+    """Create a structured prompt containing copies of all 192 validated forecast values."""
+    units = {
+        "us_aqi": "US AQI",
+        "temperature_2m": "degrees Celsius",
+        "precipitation": "millimeters",
+        "rain_flag": "probability from 0 to 1",
+        "relative_humidity_2m": "percent",
+        "uv_index": "UV index",
+        "wind_speed_10m": "kilometers per hour",
+        "wind_direction_10m": "degrees in [0, 360)",
+    }
+    weather = state["weather_forecasts"]
+    air_quality = state["air_quality_forecasts"]
+    forecasts = {
+        target: {
+            "unit": units[target],
+            "hourly_values": list({**weather, **air_quality}[target]),
+        }
+        for target in ALL_FORECAST_TARGETS
+    }
+    payload = {
+        "location": dict(state["location"]),
+        "forecast_origin_utc": state["origin_time_utc"],
+        "horizon_timestamps_utc": list(state["target_timestamps_utc"]),
+        "forecasts": forecasts,
+        "provenance_caveat": CAMS_PROVENANCE_CAVEAT,
+    }
+    return (
+        "Explain the following validated 24-hour forecast. "
+        "Each forecast target has exactly 24 values aligned by index with horizon_timestamps_utc.\n"
+        + json.dumps(payload, ensure_ascii=True, separators=(",", ":"))
+    )
+
+
+def explanation_node(
+    state: AgentWeatherState,
+    *,
+    provider: ExplanationProvider | None = None,
+) -> dict[str, Any]:
+    """Use an injected explanation provider, with deterministic fallback for every failure."""
+    if not state.get("validation_passed") or state.get("fatal_error"):
+        return {
+            "explanation_source": "skipped",
+            "explanation_text": "",
+            "trace_events": [
+                _make_trace("deterministic_explanation", "skipped", "Forecasts not validated.")
+            ],
+        }
+
+    if provider is None:
+        return deterministic_explanation_node(state)
+
+    prompt = _build_forecast_explanation_prompt(state)
+    try:
+        text = provider.generate(prompt)
+    except GroqExplanationError as exc:
+        fallback = deterministic_explanation_node(state)
+        fallback["explanation_source"] = "deterministic_fallback"
+        fallback["trace_events"] = [
+            _make_trace(
+                "deterministic_explanation",
+                "fallback",
+                f"Groq fallback: {exc.category}",
+            )
+        ]
+        return fallback
+    except Exception:
+        fallback = deterministic_explanation_node(state)
+        fallback["trace_events"] = [
+            _make_trace(
+                "deterministic_explanation",
+                "fallback",
+                "Groq fallback: unexpected_provider_error",
+            )
+        ]
+        return fallback
+
+    if not isinstance(text, str) or not text.strip():
+        fallback = deterministic_explanation_node(state)
+        fallback["trace_events"] = [
+            _make_trace(
+                "deterministic_explanation",
+                "fallback",
+                "Groq fallback: empty_response",
+            )
+        ]
+        return fallback
+
+    return {
+        "explanation_source": "groq",
+        "explanation_text": text.strip(),
+        "trace_events": [
+            _make_trace("deterministic_explanation", "ok", "Generated Groq explanation.")
         ],
     }
 

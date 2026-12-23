@@ -17,12 +17,13 @@ from langgraph.graph import END, START, StateGraph
 from agentweather.agent.nodes import (
     ForecastProvider,
     air_quality_forecast_node,
-    deterministic_explanation_node,
+    explanation_node,
     final_response_node,
     initialize_context_node,
     validation_node,
     weather_forecast_node,
 )
+from agentweather.agent.groq_client import ExplanationProvider
 from agentweather.agent.state import AgentWeatherState
 
 
@@ -48,6 +49,7 @@ def build_agent_graph(
     *,
     weather_provider: ForecastProvider,
     air_quality_provider: ForecastProvider,
+    explanation_provider: ExplanationProvider | None = None,
 ):
     """Compile the Phase 6 Step 1 LangGraph workflow with injected forecast providers."""
     if weather_provider is None or air_quality_provider is None:
@@ -65,7 +67,10 @@ def build_agent_graph(
         partial(air_quality_forecast_node, provider=air_quality_provider),
     )
     builder.add_node("validation", validation_node)
-    builder.add_node("deterministic_explanation", deterministic_explanation_node)
+    builder.add_node(
+        "deterministic_explanation",
+        partial(explanation_node, provider=explanation_provider),
+    )
     builder.add_node("final_response", final_response_node)
 
     builder.add_edge(START, "initialize_context")
