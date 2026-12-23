@@ -47,6 +47,7 @@ class TestAgentGraph(unittest.TestCase):
             graph = build_agent_graph(
                 weather_provider=parallel_weather,
                 air_quality_provider=parallel_aq,
+                explanation_provider=None,
             )
             initial = build_initial_state("2025-12-30T23:00:00Z", run_id="graph-ok")
             result = graph.invoke(initial)
@@ -148,6 +149,45 @@ class TestAgentGraph(unittest.TestCase):
         after_records = backend.list_versions()
         self.assertEqual(len(after_records), 22)
         self.assertTrue(all(rec.status == RegistryStatus.CANDIDATE for rec in after_records))
+
+    def test_05_injected_groq_provider_and_invalid_forecast_routing(self) -> None:
+        class MockExplanationProvider:
+            def __init__(self) -> None:
+                self.calls = 0
+
+            def generate(self, prompt: str) -> str:
+                self.calls += 1
+                return "Injected explanation from mocked Groq."
+
+        provider = MockExplanationProvider()
+        graph = build_agent_graph(
+            weather_provider=lambda _s: _valid_weather_payload(),
+            air_quality_provider=lambda _s: _valid_air_quality_payload(),
+            explanation_provider=provider,
+        )
+        initial = build_initial_state("2025-12-30T23:00:00Z", run_id="groq-provider-ok")
+        result = graph.invoke(initial)
+        self.assertEqual(result["final_response"]["explanation"]["source"], "groq")
+        self.assertEqual(result["final_response"]["explanation"]["text"], "Injected explanation from mocked Groq.")
+        self.assertEqual(provider.calls, 1)
+
+        provider.calls = 0
+
+        def bad_aq(_state: dict) -> dict:
+            payload = _valid_air_quality_payload()
+            payload["forecasts"]["us_aqi"][0] = -1.0
+            return payload
+
+        bad_graph = build_agent_graph(
+            weather_provider=lambda _s: _valid_weather_payload(),
+            air_quality_provider=bad_aq,
+            explanation_provider=provider,
+        )
+        bad_result = bad_graph.invoke(
+            build_initial_state("2025-12-30T23:00:00Z", run_id="groq-provider-invalid")
+        )
+        self.assertEqual(bad_result["final_response"]["explanation"]["source"], "skipped")
+        self.assertEqual(provider.calls, 0)
 
 
 if __name__ == "__main__":
