@@ -31,6 +31,7 @@ from agentweather.agent.groq_client import (  # noqa: E402
 )
 from agentweather.agent.state import (  # noqa: E402
     CAMS_PROVENANCE_CAVEAT,
+    _merge_input_provenance,
     build_initial_state,
 )
 
@@ -193,6 +194,26 @@ class TestAgentNodes(unittest.TestCase):
         err_out = weather_forecast_node(state, provider=_failing_provider)
         self.assertIn("mock provider failure", err_out["fatal_error"])
 
+    def test_provider_nodes_preserve_json_input_provenance_and_reject_conflicts(self) -> None:
+        state = build_initial_state("2025-12-30T23:00:00Z", run_id="provenance-node")
+        provenance = {"validation_result": {"passed": True}, "source": "synthetic"}
+        payload = _valid_weather_payload()
+        payload["input_provenance"] = provenance
+
+        update = weather_forecast_node(state, provider=lambda _state: payload)
+        self.assertEqual(update["input_provenance"], provenance)
+
+        invalid_payload = _valid_weather_payload()
+        invalid_payload["input_provenance"] = ["not", "a", "mapping"]
+        invalid_update = weather_forecast_node(
+            state,
+            provider=lambda _state: invalid_payload,
+        )
+        self.assertIn("input provenance is invalid", invalid_update["fatal_error"])
+
+        with self.assertRaisesRegex(ValueError, "conflicting input provenance"):
+            _merge_input_provenance(provenance, {**provenance, "source": "other"})
+
     def test_03_validation_node_accepts_valid_and_rejects_missing_nonfinite_and_bounds(self) -> None:
         valid_state = self._populated_valid_state()
         res_ok = validation_node(valid_state)
@@ -280,6 +301,10 @@ class TestAgentNodes(unittest.TestCase):
 
     def test_04_deterministic_explanation_and_final_response_preserve_exact_numbers(self) -> None:
         state = self._populated_valid_state()
+        state["input_provenance"] = {
+            "validation_result": {"passed": True},
+            "source": "synthetic",
+        }
         original_aqi = list(state["air_quality_forecasts"]["us_aqi"])
         state.update(validation_node(state))
 
@@ -294,6 +319,7 @@ class TestAgentNodes(unittest.TestCase):
         self.assertTrue(resp["validation"]["passed"])
         self.assertEqual(len(resp["forecasts"]), 8)
         self.assertEqual(resp["forecasts"]["us_aqi"], original_aqi)
+        self.assertEqual(resp["input_provenance"], state["input_provenance"])
         self.assertEqual(resp["explanation"]["source"], "deterministic_fallback")
         self.assertIn(CAMS_PROVENANCE_CAVEAT, resp["provenance_caveats"])
 

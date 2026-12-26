@@ -84,6 +84,20 @@ def _merge_dict_reducer(
     return merged
 
 
+def _merge_input_provenance(
+    left: dict[str, Any] | None,
+    right: dict[str, Any] | None,
+) -> dict[str, Any]:
+    """Accept identical provenance from parallel branches and reject conflicts."""
+    if not left:
+        return dict(right) if right else {}
+    if not right:
+        return dict(left)
+    if left != right:
+        raise ValueError("Weather and air-quality branches returned conflicting input provenance.")
+    return dict(left)
+
+
 def _merge_fatal_error(left: str | None, right: str | None) -> str | None:
     """Preserve non-empty fatal error strings across concurrent graph nodes."""
     if not left:
@@ -106,6 +120,7 @@ class AgentWeatherState(TypedDict):
         air_quality_forecasts: Mapping from ``us_aqi`` and ``uv_index`` to 24 float forecasts.
         model_metadata: Per-target model provenance dictionaries (model name, version,
             registry status, selection role); never holds live estimators or secrets.
+        input_provenance: JSON-serializable provenance for the shared input batch.
         provenance_caveats: Explicit provenance statements (including CAMS Global caveats).
         validation_passed: Boolean outcome of ``validation_node``.
         validation_errors: Fatal validation failures collected during execution.
@@ -125,11 +140,12 @@ class AgentWeatherState(TypedDict):
     weather_forecasts: Annotated[dict[str, list[float]], _merge_dict_reducer]
     air_quality_forecasts: Annotated[dict[str, list[float]], _merge_dict_reducer]
     model_metadata: Annotated[dict[str, dict[str, Any]], _merge_dict_reducer]
+    input_provenance: Annotated[dict[str, Any], _merge_input_provenance]
     provenance_caveats: Annotated[list[str], _unique_append_reducer]
 
     validation_passed: bool
-    validation_errors: list[str]
-    validation_warnings: list[str]
+    validation_errors: Annotated[list[str], _unique_append_reducer]
+    validation_warnings: Annotated[list[str], _unique_append_reducer]
 
     explanation_source: str
     explanation_text: str
@@ -189,6 +205,7 @@ def build_initial_state(
         "weather_forecasts": {},
         "air_quality_forecasts": {},
         "model_metadata": {},
+        "input_provenance": {},
         "provenance_caveats": [],
         "validation_passed": False,
         "validation_errors": [],

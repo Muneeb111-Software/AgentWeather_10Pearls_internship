@@ -1,6 +1,8 @@
 """End-to-end offline LangGraph tests for Phase 6 Step 1 workflow topology."""
 
 import sys
+import json
+import tempfile
 import threading
 import unittest
 from pathlib import Path
@@ -17,13 +19,19 @@ from agentweather.agent import (  # noqa: E402
     build_initial_state,
     make_unapproved_registry_provider,
 )
+from agentweather.agent.runtime_forecast_provider import (  # noqa: E402
+    RuntimeForecastProviderPair,
+)
 from agentweather.models.config import PROJECT_ROOT  # noqa: E402
+from agentweather.models.runtime_forecaster import RuntimeForecaster  # noqa: E402
 from agentweather.registry import (  # noqa: E402
     LocalFilesystemRegistryBackend,
     RegistryStatus,
     RuntimeModelResolver,
 )
+from tests.test_forecast_input import _build  # noqa: E402
 from tests.test_agent_nodes import _valid_air_quality_payload, _valid_weather_payload  # noqa: E402
+from tests.test_runtime_forecaster import _make_backend  # noqa: E402
 
 
 class TestAgentGraph(unittest.TestCase):
@@ -75,6 +83,109 @@ class TestAgentGraph(unittest.TestCase):
         ]
         self.assertEqual(len(state_final_events), 1)
         self.assertEqual(response_final_events, [])
+
+    def test_runtime_provider_integrates_approved_synthetic_models_end_to_end(self) -> None:
+        batch = _build()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            backend = _make_backend(Path(tmpdir))
+            forecaster = RuntimeForecaster(RuntimeModelResolver(backend))
+            providers = RuntimeForecastProviderPair(
+                input_batch_provider=lambda _state: batch,
+                runtime_forecaster=forecaster,
+            )
+            graph = build_agent_graph(
+                weather_provider=providers.weather_provider,
+                air_quality_provider=providers.air_quality_provider,
+                explanation_provider=None,
+            )
+            initial = build_initial_state(
+                batch.origin_time_utc.to_pydatetime(),
+                run_id="runtime-provider-success",
+            )
+            result = graph.invoke(initial)
+
+        response = result["final_response"]
+        self.assertEqual(response["status"], "ok")
+        self.assertEqual(set(response["forecasts"]), set(WEATHER_TARGETS) | {"us_aqi", "uv_index"})
+        self.assertEqual(response["input_provenance"], batch.provenance)
+        self.assertEqual(set(response["model_metadata"]), set(response["forecasts"]))
+        self.assertTrue(
+            all(
+                response["model_metadata"][target]["status"] == RegistryStatus.APPROVED.value
+                for target in response["forecasts"]
+            )
+        )
+        self.assertTrue(response["origin_time_utc"].endswith("Z"))
+        self.assertTrue(all(value.endswith("Z") for value in response["target_timestamps_utc"]))
+        json.dumps(response)
+
+    def test_runtime_provider_candidate_only_registry_fails_closed_without_loading(self) -> None:
+        batch = _build()
+        backend = LocalFilesystemRegistryBackend(
+            PROJECT_ROOT / "models" / "registry",
+            project_root=PROJECT_ROOT,
+        )
+        records_before = backend.list_versions()
+        self.assertEqual(len(records_before), 22)
+        self.assertTrue(all(record.status == RegistryStatus.CANDIDATE for record in records_before))
+
+        class MockExplanationProvider:
+            def __init__(self) -> None:
+                self.calls = 0
+
+            def generate(self, _prompt: str) -> str:
+                self.calls += 1
+                return "This must not be called."
+
+        explanation = MockExplanationProvider()
+        providers = RuntimeForecastProviderPair(
+            input_batch_provider=lambda _state: batch,
+            runtime_forecaster=RuntimeForecaster(RuntimeModelResolver(backend)),
+        )
+        graph = build_agent_graph(
+            weather_provider=providers.weather_provider,
+            air_quality_provider=providers.air_quality_provider,
+            explanation_provider=explanation,
+        )
+        initial = build_initial_state(
+            batch.origin_time_utc.to_pydatetime(),
+            run_id="runtime-candidate-only",
+        )
+        with mock.patch.object(
+            backend,
+            "load_model_bundle",
+            side_effect=AssertionError("Candidate artifact loading is forbidden."),
+        ) as load_spy:
+            result = graph.invoke(initial)
+
+        response = result["final_response"]
+        self.assertEqual(response["status"], "error")
+        self.assertIn("NoApprovedModelError", response["fatal_error"])
+        self.assertEqual(response["explanation"]["source"], "skipped")
+        self.assertEqual(explanation.calls, 0)
+        self.assertEqual(response["input_provenance"], batch.provenance)
+        load_spy.assert_not_called()
+        records_after = backend.list_versions()
+        self.assertEqual(len(records_after), 22)
+        self.assertTrue(all(record.status == RegistryStatus.CANDIDATE for record in records_after))
+
+    def test_parallel_providers_reject_conflicting_input_provenance(self) -> None:
+        provenance_a = {"source": "weather"}
+        provenance_b = {"source": "air-quality"}
+        graph = build_agent_graph(
+            weather_provider=lambda _state: {
+                **_valid_weather_payload(),
+                "input_provenance": provenance_a,
+            },
+            air_quality_provider=lambda _state: {
+                **_valid_air_quality_payload(),
+                "input_provenance": provenance_b,
+            },
+        )
+        initial = build_initial_state("2025-12-30T23:00:00Z", run_id="conflicting-provenance")
+        with self.assertRaisesRegex(ValueError, "conflicting input provenance"):
+            graph.invoke(initial)
 
     def test_02_invalid_context_skips_forecasts_validation_and_explanation(self) -> None:
         weather_called = False

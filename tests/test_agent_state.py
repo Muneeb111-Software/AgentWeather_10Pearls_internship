@@ -36,6 +36,7 @@ class TestAgentState(unittest.TestCase):
             "weather_forecasts",
             "air_quality_forecasts",
             "model_metadata",
+            "input_provenance",
             "provenance_caveats",
             "validation_passed",
             "validation_errors",
