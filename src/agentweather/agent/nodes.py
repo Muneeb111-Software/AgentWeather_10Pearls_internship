@@ -251,11 +251,26 @@ def _execute_forecast_branch(
         payload = provider(state)
     except Exception as exc:
         msg = f"{node_name} failed: {type(exc).__name__}: {exc}"
-        return {
+        update = {
             "fatal_error": msg,
             "validation_errors": [msg],
             "trace_events": [_make_trace(node_name, "error", msg)],
         }
+        input_provenance = getattr(exc, "input_provenance", None)
+        if input_provenance is not None:
+            try:
+                if not isinstance(input_provenance, Mapping):
+                    raise TypeError("Input provenance must be a mapping.")
+                update["input_provenance"] = json.loads(
+                    json.dumps(dict(input_provenance), allow_nan=False)
+                )
+            except (TypeError, ValueError) as provenance_exc:
+                provenance_msg = (
+                    f"{node_name} failure provenance is invalid: "
+                    f"{type(provenance_exc).__name__}: {provenance_exc}"
+                )
+                update["validation_errors"].append(provenance_msg)
+        return update
 
     if not isinstance(payload, Mapping) or not isinstance(payload.get("forecasts"), Mapping):
         msg = f"{node_name} provider must return a mapping containing a 'forecasts' dict."
@@ -294,6 +309,23 @@ def _execute_forecast_branch(
             "trace_events": [_make_trace(node_name, "error", msg)],
         }
 
+    input_provenance = payload.get("input_provenance")
+    serialized_input_provenance: dict[str, Any] | None = None
+    if input_provenance is not None:
+        try:
+            if not isinstance(input_provenance, Mapping):
+                raise TypeError("Input provenance must be a mapping.")
+            serialized_input_provenance = json.loads(
+                json.dumps(dict(input_provenance), allow_nan=False)
+            )
+        except (TypeError, ValueError) as exc:
+            msg = f"{node_name} provider input provenance is invalid: {exc}"
+            return {
+                "fatal_error": msg,
+                "validation_errors": [msg],
+                "trace_events": [_make_trace(node_name, "error", msg)],
+            }
+
     caveats = list(payload.get("provenance_caveats") or [])
     if require_cams_caveat and CAMS_PROVENANCE_CAVEAT not in caveats:
         caveats.append(CAMS_PROVENANCE_CAVEAT)
@@ -308,6 +340,8 @@ def _execute_forecast_branch(
     }
     if caveats:
         update["provenance_caveats"] = caveats
+    if serialized_input_provenance is not None:
+        update["input_provenance"] = serialized_input_provenance
     if warnings:
         update["validation_warnings"] = warnings
     return update
@@ -627,6 +661,7 @@ def final_response_node(state: AgentWeatherState) -> dict[str, Any]:
             "warnings": list(state.get("validation_warnings") or []),
         },
         "model_metadata": {k: dict(v) for k, v in (state.get("model_metadata") or {}).items()},
+        "input_provenance": dict(state.get("input_provenance") or {}),
         "explanation": {
             "source": state.get("explanation_source", "skipped"),
             "text": state.get("explanation_text", ""),
