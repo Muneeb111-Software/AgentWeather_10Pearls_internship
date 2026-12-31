@@ -10,3 +10,5 @@ data/processed/
 .venv_py314_backup/
 *.joblib
 dist/
+logs/
+*.log
