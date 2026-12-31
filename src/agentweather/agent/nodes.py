@@ -20,8 +20,15 @@ from agentweather.agent.state import (
     WEATHER_TARGETS,
     AgentWeatherState,
 )
-from agentweather.registry.resolver import RuntimeModelResolver
+from agentweather.features.forecast_adapter import ForecastFeatureAdapterError
 from agentweather.agent.groq_client import ExplanationProvider, GroqExplanationError
+from agentweather.ingestion.forecast_input import ForecastInputValidationError
+from agentweather.monitoring_metrics import ForecastMetricsRecorder
+from agentweather.registry.resolver import (
+    AmbiguousApprovedModelError,
+    NoApprovedModelError,
+    RuntimeModelResolver,
+)
 
 
 class ForecastProvider(Protocol):
@@ -45,6 +52,39 @@ def _make_trace(node: str, status: str, detail: str = "") -> dict[str, Any]:
     if detail:
         event["detail"] = detail
     return event
+
+
+def _note_metrics_failure(
+    metrics_recorder: ForecastMetricsRecorder | None,
+    run_id: Any,
+    exc: Exception,
+) -> None:
+    if metrics_recorder is None:
+        return
+
+    pending: list[BaseException] = [exc]
+    visited: set[int] = set()
+    while pending:
+        current = pending.pop()
+        if id(current) in visited:
+            continue
+        visited.add(id(current))
+        if isinstance(current, (ForecastInputValidationError, ForecastFeatureAdapterError)):
+            try:
+                metrics_recorder.note_failure(run_id, "input_validation")
+            except Exception:
+                pass
+            return
+        if isinstance(current, (NoApprovedModelError, AmbiguousApprovedModelError)):
+            try:
+                metrics_recorder.note_failure(run_id, "model_resolution")
+            except Exception:
+                pass
+            return
+        if current.__cause__ is not None:
+            pending.append(current.__cause__)
+        if current.__context__ is not None:
+            pending.append(current.__context__)
 
 
 def _parse_strict_utc_iso(value: Any, field_name: str) -> datetime:
@@ -175,8 +215,18 @@ def make_unapproved_registry_provider(
     return _provider
 
 
-def initialize_context_node(state: AgentWeatherState) -> dict[str, Any]:
+def initialize_context_node(
+    state: AgentWeatherState,
+    *,
+    metrics_recorder: ForecastMetricsRecorder | None = None,
+) -> dict[str, Any]:
     """Validate run context, location metadata, and 24 strictly increasing future UTC timestamps."""
+    if metrics_recorder is not None:
+        try:
+            metrics_recorder.start_run(state.get("run_id"))
+        except Exception:
+            pass
+
     errors: list[str] = []
 
     run_id = state.get("run_id")
@@ -203,6 +253,11 @@ def initialize_context_node(state: AgentWeatherState) -> dict[str, Any]:
     errors.extend(ts_errors)
 
     if errors:
+        if metrics_recorder is not None:
+            try:
+                metrics_recorder.note_failure(state.get("run_id"), "input_validation")
+            except Exception:
+                pass
         message = "; ".join(errors)
         return {
             "validation_passed": False,
@@ -232,6 +287,7 @@ def _execute_forecast_branch(
     expected_targets: tuple[str, ...],
     provider: ForecastProvider | None,
     require_cams_caveat: bool = False,
+    metrics_recorder: ForecastMetricsRecorder | None = None,
 ) -> dict[str, Any]:
     """Run an injected forecast provider cleanly without modifying numbers or masking errors."""
     if state.get("fatal_error"):
@@ -250,6 +306,7 @@ def _execute_forecast_branch(
     try:
         payload = provider(state)
     except Exception as exc:
+        _note_metrics_failure(metrics_recorder, state.get("run_id"), exc)
         msg = f"{node_name} failed: {type(exc).__name__}: {exc}"
         update = {
             "fatal_error": msg,
@@ -351,6 +408,7 @@ def weather_forecast_node(
     state: AgentWeatherState,
     *,
     provider: ForecastProvider | None = None,
+    metrics_recorder: ForecastMetricsRecorder | None = None,
 ) -> dict[str, Any]:
     """Execute the injected weather forecast provider for the 6 weather targets."""
     return _execute_forecast_branch(
@@ -360,6 +418,7 @@ def weather_forecast_node(
         expected_targets=WEATHER_TARGETS,
         provider=provider,
         require_cams_caveat=False,
+        metrics_recorder=metrics_recorder,
     )
 
 
@@ -367,6 +426,7 @@ def air_quality_forecast_node(
     state: AgentWeatherState,
     *,
     provider: ForecastProvider | None = None,
+    metrics_recorder: ForecastMetricsRecorder | None = None,
 ) -> dict[str, Any]:
     """Execute the injected air-quality/UV provider and preserve the CAMS Global caveat."""
     return _execute_forecast_branch(
@@ -376,6 +436,7 @@ def air_quality_forecast_node(
         expected_targets=AIR_QUALITY_TARGETS,
         provider=provider,
         require_cams_caveat=True,
+        metrics_recorder=metrics_recorder,
     )
 
 
@@ -634,7 +695,11 @@ def explanation_node(
     }
 
 
-def final_response_node(state: AgentWeatherState) -> dict[str, Any]:
+def final_response_node(
+    state: AgentWeatherState,
+    *,
+    metrics_recorder: ForecastMetricsRecorder | None = None,
+) -> dict[str, Any]:
     """Assemble the final structured payload preserving exact validated forecast arrays."""
     passed = bool(state.get("validation_passed")) and not state.get("fatal_error")
     weather = state.get("weather_forecasts") or {}
@@ -670,6 +735,12 @@ def final_response_node(state: AgentWeatherState) -> dict[str, Any]:
         "fatal_error": state.get("fatal_error"),
         "trace_events": list(state.get("trace_events") or []),
     }
+
+    if metrics_recorder is not None:
+        try:
+            metrics_recorder.finish_run(state.get("run_id"), success=passed)
+        except Exception:
+            pass
 
     return {
         "final_response": response,

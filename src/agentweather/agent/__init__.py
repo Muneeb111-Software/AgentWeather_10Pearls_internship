@@ -58,6 +58,7 @@ from agentweather.agent.state import (
     build_initial_state,
     generate_target_timestamps_utc,
 )
+from agentweather.monitoring_metrics import ForecastMetricsRecorder
 
 __all__ = [
     "ABBOTTABAD_LOCATION",
@@ -67,6 +68,7 @@ __all__ = [
     "CAMS_PROVENANCE_CAVEAT",
     "EXPECTED_HORIZON_STEPS",
     "ForecastProvider",
+    "ForecastMetricsRecorder",
     "ExplanationProvider",
     "GroqExplanationClient",
     "GroqExplanationError",

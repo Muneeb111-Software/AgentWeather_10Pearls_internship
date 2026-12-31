@@ -24,8 +24,10 @@ from agentweather.agent.runtime_forecast_provider import (  # noqa: E402
 )
 from agentweather.models.config import PROJECT_ROOT  # noqa: E402
 from agentweather.models.runtime_forecaster import RuntimeForecaster  # noqa: E402
+from agentweather.monitoring_metrics import ForecastMetricsRecorder  # noqa: E402
 from agentweather.registry import (  # noqa: E402
     LocalFilesystemRegistryBackend,
+    NoApprovedModelError,
     RegistryStatus,
     RuntimeModelResolver,
 )
@@ -36,6 +38,96 @@ from tests.test_runtime_forecaster import _make_backend  # noqa: E402
 
 class TestAgentGraph(unittest.TestCase):
     """Verify parallel fan-out, conditional routing, offline isolation, and governance checks."""
+
+    def test_metrics_record_synthetic_success_without_changing_response(self) -> None:
+        metrics = ForecastMetricsRecorder(execution_kind="synthetic")
+        graph = build_agent_graph(
+            weather_provider=lambda _state: _valid_weather_payload(),
+            air_quality_provider=lambda _state: _valid_air_quality_payload(),
+            metrics_recorder=metrics,
+        )
+        initial = build_initial_state("2025-12-30T23:00:00Z", run_id="metrics-success")
+
+        result = graph.invoke(initial)
+        snapshot = metrics.snapshot()
+
+        self.assertEqual(snapshot["total_forecast_runs"], 1)
+        self.assertEqual(snapshot["successful_forecast_runs"], 1)
+        self.assertEqual(snapshot["records"][0]["execution_kind"], "synthetic")
+        self.assertEqual(snapshot["records"][0]["outcome"], "success")
+        self.assertGreaterEqual(snapshot["records"][0]["duration_ms"], 0.0)
+        self.assertNotIn("metrics", result["final_response"])
+        self.assertEqual(
+            result["final_response"]["forecasts"]["temperature_2m"],
+            _valid_weather_payload()["forecasts"]["temperature_2m"],
+        )
+
+    def test_metrics_record_input_validation_failure(self) -> None:
+        metrics = ForecastMetricsRecorder(execution_kind="synthetic")
+        graph = build_agent_graph(
+            weather_provider=lambda _state: self.fail("Forecast provider must be skipped."),
+            air_quality_provider=lambda _state: self.fail("Forecast provider must be skipped."),
+            metrics_recorder=metrics,
+        )
+        initial = build_initial_state(
+            "2025-12-30T23:00:00Z",
+            run_id="metrics-invalid-input",
+        )
+        initial["origin_time_utc"] = "invalid-origin"
+
+        result = graph.invoke(initial)
+        record = metrics.records[0]
+
+        self.assertEqual(result["final_response"]["status"], "error")
+        self.assertEqual(record["outcome"], "failure")
+        self.assertTrue(record["input_validation_failure"])
+        self.assertFalse(record["model_resolution_failure"])
+
+    def test_metrics_classify_model_resolution_failure_without_exception_text(self) -> None:
+        metrics = ForecastMetricsRecorder(execution_kind="synthetic")
+
+        def fail_resolution(_state: dict) -> dict:
+            raise NoApprovedModelError("no approved model")
+
+        graph = build_agent_graph(
+            weather_provider=fail_resolution,
+            air_quality_provider=lambda _state: _valid_air_quality_payload(),
+            metrics_recorder=metrics,
+        )
+
+        graph.invoke(
+            build_initial_state("2025-12-30T23:00:00Z", run_id="metrics-model-failure")
+        )
+        record = metrics.records[0]
+
+        self.assertEqual(record["outcome"], "failure")
+        self.assertTrue(record["model_resolution_failure"])
+        self.assertNotIn("no approved model", metrics.to_json())
+
+    def test_metrics_persistence_failure_does_not_fail_forecast(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            blocker = Path(tmpdir) / "not-a-directory"
+            blocker.write_text("block", encoding="utf-8")
+            metrics = ForecastMetricsRecorder(
+                execution_kind="synthetic",
+                storage_path=blocker / "metrics.jsonl",
+            )
+            graph = build_agent_graph(
+                weather_provider=lambda _state: _valid_weather_payload(),
+                air_quality_provider=lambda _state: _valid_air_quality_payload(),
+                metrics_recorder=metrics,
+            )
+
+            result = graph.invoke(
+                build_initial_state("2025-12-30T23:00:00Z", run_id="metrics-write-error")
+            )
+
+        self.assertEqual(result["final_response"]["status"], "ok")
+        self.assertEqual(
+            result["final_response"]["forecasts"]["temperature_2m"],
+            _valid_weather_payload()["forecasts"]["temperature_2m"],
+        )
+        self.assertEqual(metrics.snapshot()["total_forecast_runs"], 0)
 
     def test_01_parallel_execution_and_full_graph_success_offline(self) -> None:
         barrier = threading.Barrier(2, timeout=2.0)

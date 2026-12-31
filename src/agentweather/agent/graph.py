@@ -25,6 +25,7 @@ from agentweather.agent.nodes import (
 )
 from agentweather.agent.groq_client import ExplanationProvider
 from agentweather.agent.state import AgentWeatherState
+from agentweather.monitoring_metrics import ForecastMetricsRecorder
 
 
 def _route_after_init(
@@ -50,28 +51,43 @@ def build_agent_graph(
     weather_provider: ForecastProvider,
     air_quality_provider: ForecastProvider,
     explanation_provider: ExplanationProvider | None = None,
+    metrics_recorder: ForecastMetricsRecorder | None = None,
 ):
-    """Compile the Phase 6 Step 1 LangGraph workflow with injected forecast providers."""
+    """Compile the graph with injected providers and optional local run metrics."""
     if weather_provider is None or air_quality_provider is None:
         raise ValueError("Both 'weather_provider' and 'air_quality_provider' must be supplied.")
 
     builder = StateGraph(AgentWeatherState)
 
-    builder.add_node("initialize_context", initialize_context_node)
+    builder.add_node(
+        "initialize_context",
+        partial(initialize_context_node, metrics_recorder=metrics_recorder),
+    )
     builder.add_node(
         "weather_forecast",
-        partial(weather_forecast_node, provider=weather_provider),
+        partial(
+            weather_forecast_node,
+            provider=weather_provider,
+            metrics_recorder=metrics_recorder,
+        ),
     )
     builder.add_node(
         "air_quality_forecast",
-        partial(air_quality_forecast_node, provider=air_quality_provider),
+        partial(
+            air_quality_forecast_node,
+            provider=air_quality_provider,
+            metrics_recorder=metrics_recorder,
+        ),
     )
     builder.add_node("validation", validation_node)
     builder.add_node(
         "deterministic_explanation",
         partial(explanation_node, provider=explanation_provider),
     )
-    builder.add_node("final_response", final_response_node)
+    builder.add_node(
+        "final_response",
+        partial(final_response_node, metrics_recorder=metrics_recorder),
+    )
 
     builder.add_edge(START, "initialize_context")
     builder.add_conditional_edges(
