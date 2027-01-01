@@ -213,14 +213,20 @@ def _configured_path(root: Path, environment_name: str) -> Path | None:
     return (root / path).resolve() if not path.is_absolute() else path.resolve()
 
 
+PUBLIC_DATA_UNAVAILABLE = (
+    "Historical dataset is currently unavailable. "
+    "Historical analytics will be available when the archive is published."
+)
+
+
 def _load_dashboard_data(path: Path) -> tuple[pd.DataFrame | None, str | None]:
     try:
         stat = path.stat()
         return _cached_historical_data(str(path), stat.st_mtime_ns), None
     except FileNotFoundError:
-        return None, f"Historical dataset is unavailable: {path}"
-    except (OSError, ValueError, pd.errors.ParserError) as exc:
-        return None, f"Historical dataset could not be loaded: {exc}"
+        return None, PUBLIC_DATA_UNAVAILABLE
+    except (OSError, ValueError, pd.errors.ParserError):
+        return None, PUBLIC_DATA_UNAVAILABLE
 
 
 def _log_dashboard_view(root: Path) -> tuple[bool, bool]:
@@ -1277,7 +1283,7 @@ def _render_weather(data: pd.DataFrame | None) -> None:
     if data is None:
         _empty_state(
             "Historical weather unavailable",
-            "The merged historical dataset could not be loaded. Check its local path and schema.",
+            PUBLIC_DATA_UNAVAILABLE,
         )
         return
     selected = _date_window(data)
@@ -1321,7 +1327,7 @@ def _render_air_quality(data: pd.DataFrame | None) -> None:
     if data is None:
         _empty_state(
             "Air-quality history unavailable",
-            "The merged historical dataset could not be loaded. Check its local path and schema.",
+            PUBLIC_DATA_UNAVAILABLE,
         )
         return
     selected = _date_window(data)

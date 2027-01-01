@@ -329,18 +329,40 @@ class TestDashboardAppTest(unittest.TestCase):
 
     def test_missing_hosted_dataset_shows_unavailable_without_crashing(self) -> None:
         app_path = SRC_DIR / "agentweather" / "dashboard" / "app.py"
-        with tempfile.TemporaryDirectory() as tmpdir:
-            with mock.patch(
-                "agentweather.dashboard.data.project_root",
-                return_value=Path(tmpdir),
-            ):
-                app = AppTest.from_file(str(app_path))
-                app.run(timeout=30)
+        for section in (
+            "Overview",
+            "Weather analytics",
+            "Air Quality",
+            "Forecasting",
+            "Monitoring",
+            "System Status",
+        ):
+            with tempfile.TemporaryDirectory() as tmpdir:
+                with mock.patch(
+                    "agentweather.dashboard.data.project_root",
+                    return_value=Path(tmpdir),
+                ):
+                    app = AppTest.from_file(str(app_path))
+                    app.session_state["dashboard_section"] = section
+                    app.run(timeout=30)
 
-        self.assertFalse(app.exception)
-        markup = "\n".join(element.value for element in app.markdown)
-        self.assertIn("Unavailable", markup)
-        self.assertIn("--aw-background-photo: none;", markup)
+            self.assertFalse(app.exception)
+            markup = "\n".join(element.value for element in app.markdown)
+            self.assertIn("--aw-background-photo: none;", markup)
+            self.assertNotIn(tmpdir, markup)
+            self.assertNotIn("Check its local path", markup)
+            self.assertNotIn("Traceback", markup)
+            if section in ("Overview", "System Status"):
+                self.assertIn("Unavailable", markup)
+            else:
+                self.assertIn(
+                    "Historical dataset is currently unavailable.",
+                    markup,
+                )
+                self.assertIn(
+                    "Historical analytics will be available when the archive is published.",
+                    markup,
+                )
 
     def test_air_quality_charts_use_distinct_colors_and_dark_tooltips(self) -> None:
         app_path = SRC_DIR / "agentweather" / "dashboard" / "app.py"
