@@ -240,7 +240,7 @@ class TestDashboardForecastingUI(unittest.TestCase):
         for label in (
             "Temperature",
             "Precipitation",
-            "Rain occurrence",
+            "Rain probability",
             "Relative humidity",
             "Wind speed",
             "Wind direction",
@@ -266,6 +266,67 @@ class TestDashboardForecastingUI(unittest.TestCase):
 
 
 class TestDashboardAppTest(unittest.TestCase):
+    def test_weather_and_forecast_visualizations_restore_missing_data_layouts(self) -> None:
+        app_path = SRC_DIR / "agentweather" / "dashboard" / "app.py"
+        with tempfile.TemporaryDirectory() as tmpdir:
+            with mock.patch(
+                "agentweather.dashboard.data.project_root",
+                return_value=Path(tmpdir),
+            ):
+                weather_app = AppTest.from_file(str(app_path))
+                weather_app.session_state["dashboard_section"] = "Weather analytics"
+                weather_app.run(timeout=30)
+
+                forecast_app = AppTest.from_file(str(app_path))
+                forecast_app.session_state["dashboard_section"] = "Forecasting"
+                forecast_app.run(timeout=30)
+
+        self.assertFalse(weather_app.exception)
+        self.assertFalse(forecast_app.exception)
+        weather_markup = "\n".join(element.value for element in weather_app.markdown)
+        for label in (
+            "Temperature",
+            "Precipitation",
+            "Rain occurrence",
+            "Relative humidity",
+            "Sea-level pressure",
+            "Cloud cover",
+            "Wind speed",
+            "Wind direction",
+            "Wind gusts",
+        ):
+            self.assertIn(label, weather_markup)
+
+        forecast_markup = "\n".join(element.value for element in forecast_app.markdown)
+        self.assertIn("aw-target-grid", forecast_markup)
+        for label in (
+            "US AQI",
+            "Temperature",
+            "Precipitation",
+            "Rain probability",
+            "Relative humidity",
+            "UV index",
+            "Wind speed",
+            "Wind direction",
+        ):
+            self.assertIn(label, forecast_markup)
+
+    def test_overview_keeps_css_weather_fallback_when_photo_is_absent(self) -> None:
+        app_path = SRC_DIR / "agentweather" / "dashboard" / "app.py"
+        with tempfile.TemporaryDirectory() as tmpdir:
+            with mock.patch(
+                "agentweather.dashboard.data.project_root",
+                return_value=Path(tmpdir),
+            ):
+                app = AppTest.from_file(str(app_path))
+                app.run(timeout=30)
+
+        self.assertFalse(app.exception)
+        markup = "\n".join(element.value for element in app.markdown)
+        self.assertIn("--aw-background-photo: none;", markup)
+        self.assertIn("aw-overview-rain-layer", markup)
+        self.assertIn("linear-gradient(135deg", markup)
+
     def test_all_sections_render_with_local_photo_background(self) -> None:
         app_path = SRC_DIR / "agentweather" / "dashboard" / "app.py"
         image_path = app_path.parents[3] / "image-29-1-600x410.jpg"
@@ -354,15 +415,21 @@ class TestDashboardAppTest(unittest.TestCase):
             self.assertNotIn("Traceback", markup)
             if section in ("Overview", "System Status"):
                 self.assertIn("Unavailable", markup)
-            else:
+            elif section in ("Weather analytics", "Air Quality"):
                 self.assertIn(
-                    "Historical dataset is currently unavailable.",
+                    "Historical data is currently unavailable.",
                     markup,
                 )
                 self.assertIn(
-                    "Historical analytics will be available when the archive is published.",
+                    "These visualizations will appear when the authorized archive is available.",
                     markup,
                 )
+            elif section == "Forecasting":
+                self.assertIn("Eight forecast targets", markup)
+                self.assertIn("Data unavailable", markup)
+            elif section == "Monitoring":
+                self.assertIn("No metrics file supplied", markup)
+                self.assertIn("No drift report supplied", markup)
 
     def test_air_quality_charts_use_distinct_colors_and_dark_tooltips(self) -> None:
         app_path = SRC_DIR / "agentweather" / "dashboard" / "app.py"

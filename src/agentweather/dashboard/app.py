@@ -77,9 +77,13 @@ COLOR_TOKENS = {
 CHART_COLORS = {
     "temperature_2m": "#38BDF8",
     "precipitation": "#2DD4BF",
+    "rain_flag": "#2DD4BF",
     "relative_humidity_2m": "#4ADE80",
+    "pressure_msl": "#38BDF8",
+    "cloud_cover": "#A78BFA",
     "wind_speed_10m": "#FBBF24",
     "wind_direction_10m": "#A78BFA",
+    "wind_gusts_10m": "#FB7185",
     "us_aqi": "#FB7185",
     "pm2_5": "#FB7185",
     "pm10": "#FBBF24",
@@ -263,6 +267,7 @@ def _inject_styles(section: str = "Overview") -> None:
         f"  --aw-{name}: {value};" for name, value in COLOR_TOKENS.items()
     )
     variables += f"\n  --aw-background-photo: {_overview_background_image()};"
+    variables += "\n  --aw-weather-fallback-visible: none;"
     accent_token = MODULE_ACCENT_TOKENS.get(section, MODULE_ACCENT_TOKENS["Overview"])
     stylesheet = """
     <style>
@@ -450,7 +455,9 @@ def _inject_styles(section: str = "Overview") -> None:
     .aw-overview-page .aw-overview-hero {
       background-color: var(--aw-overview-navy);
       background-image:
-        linear-gradient(90deg, rgba(33, 36, 28, 0.20), rgba(33, 36, 28, 0.34)),
+        linear-gradient(135deg, rgba(56, 189, 248, 0.12), transparent 38%),
+        linear-gradient(25deg, transparent 0 58%, rgba(212, 181, 106, 0.12) 58.5%, transparent 59.5%),
+        linear-gradient(145deg, transparent 0 48%, rgba(47, 51, 41, 0.92) 48.5%, transparent 49.5%),
         var(--aw-background-photo);
       background-position: center 54%;
       background-repeat: no-repeat;
@@ -779,11 +786,22 @@ def _inject_styles(section: str = "Overview") -> None:
     .aw-flow-index { color: var(--aw-module-accent); font-size: 13px; font-weight: 750; letter-spacing: 0.08em; }
     .aw-flow-title { color: var(--aw-text); font-family: Georgia, "Times New Roman", serif; font-size: 18px; font-weight: 700; margin-top: 8px; }
     .aw-flow-copy { color: var(--aw-muted); font-size: 13px; line-height: 1.5; margin-top: 5px; }
+    .aw-target-grid { display: grid; gap: 16px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
     .aw-target {
-      background: rgba(47, 51, 41, 0.78); border: 1px solid var(--aw-border); border-radius: 12px;
-      height: 100%; min-height: 102px; padding: 16px;
+      background: linear-gradient(145deg, rgba(47, 51, 41, 0.96), rgba(38, 42, 33, 0.94));
+      border: 1px solid var(--aw-border); border-radius: 12px;
+      height: 100%; min-height: 190px; padding: 16px;
     }
-    .aw-target-name { color: var(--aw-text); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 13px; font-weight: 650; overflow-wrap: anywhere; }
+    .aw-target-head { align-items: center; display: flex; justify-content: space-between; gap: 8px; }
+    .aw-target-name { color: var(--aw-text); font-family: Georgia, "Times New Roman", serif; font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
+    .aw-target-index { color: var(--aw-module-accent); font-size: 12px; font-weight: 750; }
+    .aw-target-visual {
+      align-items: end; background: linear-gradient(180deg, rgba(184,189,176,0.03), rgba(184,189,176,0.10));
+      border: 1px solid var(--aw-border-soft); border-radius: 8px; display: flex; height: 78px;
+      gap: 5px; margin: 14px 0 10px; padding: 10px;
+    }
+    .aw-target-bar { background: var(--aw-module-accent); border-radius: 2px 2px 0 0; flex: 1; opacity: 0.28; }
+    .aw-target-status { color: var(--aw-muted); font-size: 12px; line-height: 1.4; }
     .aw-target .aw-badge { margin-top: 12px; }
     .aw-status-panel { background: rgba(47, 51, 41, 0.78); border: 1px solid var(--aw-border); border-radius: 12px; min-height: 112px; padding: 18px; }
     .aw-status-label { color: var(--aw-muted); font-size: 13px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.07em; }
@@ -793,6 +811,7 @@ def _inject_styles(section: str = "Overview") -> None:
     @media (max-width: 900px) {
       [data-testid="stMainBlockContainer"] { padding: 24px 16px 40px; }
       .aw-flow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .aw-target-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       [data-testid="stHorizontalBlock"] { flex-wrap: wrap; }
       [data-testid="stColumn"] { flex: 1 1 100% !important; max-width: 100% !important; width: 100% !important; }
     }
@@ -807,6 +826,7 @@ def _inject_styles(section: str = "Overview") -> None:
       .aw-page-subtitle { font-size: 16px; }
       .aw-metric-card { min-height: 120px; padding: 16px; }
       .aw-flow { grid-template-columns: minmax(0, 1fr); }
+      .aw-target-grid { grid-template-columns: minmax(0, 1fr); }
     }
     @media (max-width: 900px) {
       .aw-overview-page .aw-overview-data-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1281,10 +1301,32 @@ def _render_weather(data: pd.DataFrame | None) -> None:
         "Explore observed historical weather conditions by UTC date range.",
     )
     if data is None:
-        _empty_state(
+        weather_columns = (
+            ("temperature_2m", "Temperature", "line"),
+            ("precipitation", "Precipitation", "bar"),
+            ("rain_flag", "Rain occurrence", "bar"),
+            ("relative_humidity_2m", "Relative humidity", "line"),
+            ("pressure_msl", "Sea-level pressure", "line"),
+            ("cloud_cover", "Cloud cover", "line"),
+            ("wind_speed_10m", "Wind speed", "line"),
+            ("wind_direction_10m", "Wind direction", "line"),
+            ("wind_gusts_10m", "Wind gusts", "line"),
+        )
+        _notice_panel(
             "Historical weather unavailable",
             PUBLIC_DATA_UNAVAILABLE,
+            "warning",
         )
+        for row_start in range(0, len(weather_columns), 2):
+            row = st.columns(2)
+            for slot, (column, label, _chart_type) in zip(row, weather_columns[row_start:row_start + 2]):
+                with slot:
+                    with _section_card(label):
+                        _empty_state(
+                            "Visualization waiting for archive",
+                            "Historical data is currently unavailable. These visualizations will appear when the authorized archive is available.",
+                            "history",
+                        )
         return
     selected = _date_window(data)
     if selected is None:
@@ -1301,17 +1343,20 @@ def _render_weather(data: pd.DataFrame | None) -> None:
         f"{len(filtered):,} hourly records · {selected[0]} through {selected[1]} · UTC",
         "info",
     )
-    first_row = st.columns(2)
-    with first_row[0]:
-        _chart(filtered, "temperature_2m")
-    with first_row[1]:
-        _chart(filtered, "precipitation", chart_type="bar")
-    second_row = st.columns(2)
-    with second_row[0]:
-        _chart(filtered, "relative_humidity_2m")
-    with second_row[1]:
-        _chart(filtered, "wind_speed_10m")
-    _chart(filtered, "wind_direction_10m")
+    weather_rows = (
+        (("temperature_2m", "line"), ("precipitation", "bar")),
+        (("rain_flag", "bar"), ("relative_humidity_2m", "line")),
+        (("pressure_msl", "line"), ("cloud_cover", "line")),
+        (("wind_speed_10m", "line"), ("wind_direction_10m", "line")),
+        (("wind_gusts_10m", "line"), (None, "line")),
+    )
+    for left, right in weather_rows:
+        row = st.columns(2)
+        for slot, (column, chart_type) in zip(row, (left, right)):
+            if column is None:
+                continue
+            with slot:
+                _chart(filtered, column, chart_type=chart_type)
 
 
 def _render_air_quality(data: pd.DataFrame | None) -> None:
@@ -1325,10 +1370,21 @@ def _render_air_quality(data: pd.DataFrame | None) -> None:
         "info",
     )
     if data is None:
-        _empty_state(
+        _notice_panel(
             "Air-quality history unavailable",
-            PUBLIC_DATA_UNAVAILABLE,
+            "Historical data is currently unavailable. These visualizations will appear when the authorized archive is available.",
+            "warning",
         )
+        for row_start in range(0, 4, 2):
+            row = st.columns(2)
+            for slot, column in zip(row, ("us_aqi", "pm2_5", "pm10", "uv_index")[row_start:row_start + 2]):
+                with slot:
+                    with _section_card(CHART_LABELS[column]):
+                        _empty_state(
+                            "Visualization waiting for archive",
+                            "Historical data is currently unavailable. These visualizations will appear when the authorized archive is available.",
+                            "history",
+                        )
         return
     selected = _date_window(data)
     if selected is None:
@@ -1407,17 +1463,29 @@ def _render_forecasting() -> None:
         "Live forecast generation is currently unavailable. "
         "Historical analytics remain available."
     )
-    with _section_card("Forecast targets"):
+    with _section_card("Forecast targets", "Eight target cards · 24-hour horizon · archive-dependent output"):
         targets = WEATHER_TARGETS + AIR_QUALITY_TARGETS
-        target_columns = st.columns(4)
-        for index, target in enumerate(targets):
-            label = "Rain occurrence" if target == "rain_flag" else CHART_LABELS[target]
-            with target_columns[index % len(target_columns)]:
-                st.markdown(
-                    f'<div class="aw-target"><div class="aw-target-name">'
-                    f'{_escape(label)}</div></div>',
-                    unsafe_allow_html=True,
-                )
+        target_cards = []
+        for index, target in enumerate(targets, start=1):
+            label = "Rain probability" if target == "rain_flag" else CHART_LABELS[target]
+            bars = "".join(
+                f'<span class="aw-target-bar" style="height:{18 + ((index * 11 + bar) % 42)}px"></span>'
+                for bar in range(12)
+            )
+            target_cards.append(
+                f'<article class="aw-target">'
+                f'<div class="aw-target-head"><div class="aw-target-name">{_escape(label)}</div>'
+                f'<div class="aw-target-index">T{index:02}</div></div>'
+                f'<div class="aw-target-visual" aria-label="Unavailable target visualization">{bars}</div>'
+                f'<div class="aw-target-status">24 hourly horizons<br>Data unavailable</div>'
+                f'</article>'
+            )
+        st.markdown(
+            '<div class="aw-target-grid" aria-label="Eight forecast targets">'
+            + "".join(target_cards)
+            + "</div>",
+            unsafe_allow_html=True,
+        )
 
     steps = (
         ("01", "Validate input", "UTC timestamps and required input schema"),
