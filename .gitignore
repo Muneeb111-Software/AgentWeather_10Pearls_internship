@@ -1,14 +1,36 @@
+# Python environments and caches
 .venv/
+.venv_py314_backup/
 __pycache__/
 *.pyc
-.env
 .ipynb_checkpoints/
 .pytest_cache/
+
+# Secrets and credentials
+.env
 .streamlit/secrets.toml
+
+# Local data and blocked public-data assets
 data/raw/
 data/processed/
-.venv_py314_backup/
+deployment_data/
+
+# Model binaries
 *.joblib
-dist/
+*.pkl
+*.pickle
+
+# Logs and temporary files
 logs/
 *.log
+*.tmp
+*.temp
+*.bak
+*.swp
+.DS_Store
+Thumbs.db
+dist/
+
+# Local-only Abbottabad photographs
+image-29-1-600x410.jpg
+reports/phase4/image-29-1-600x410.jpg

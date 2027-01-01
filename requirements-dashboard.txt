@@ -1,0 +1,3 @@
+# Optional Streamlit dashboard dependencies and the project's pinned runtime.
+-r requirements-agent.txt
+streamlit==1.69.0

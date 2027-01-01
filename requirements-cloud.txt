@@ -1,0 +1,5 @@
+# The dashboard currently imports agent and registry package initializers,
+# which eagerly import these runtime dependencies even though forecasting is
+# not enabled in the dashboard.
+-r requirements-agent.txt
+streamlit==1.69.0
